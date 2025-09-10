@@ -26,25 +26,16 @@ class TaskController extends Controller
         return self::ResponseSuccess(data: ["task" => $this->tasks->addTask($request->validated())]);
     }
 
-    public function addDependencies(Request $request, $taskId)
+    public function addDependencies(Request $request, $id)
     {
         $request->validate([
             "dependencies"   => "array|required",
             "dependencies.*" => "integer|exists:tasks,id",
         ]);
 
-        $task = $this->tasks->tasksRep->findById($taskId);
-
-        // Prevent circular dependencies
-        if (in_array($taskId, $request->dependencies)) {
-            return self::ResponseFail(message: 'A task cannot depend on itself',statusCode: 422);
-        }
-
-        $task->dependencies()->syncWithoutDetaching($request->dependencies);
-
-        return self::ResponseSuccess(data: [
-                'task' => new TaskResource($task->load('dependencies'))
-        ]);
+        $result = $this->tasks->addDependencies($id , $request->dependencies);
+       
+        return self::jsonResponse(data: [$result['data']] , message:$result['message'] , statusCode: $result['code'] );
     }
 
     public function updateTask(TaskRequest $request , $id)
@@ -75,7 +66,8 @@ class TaskController extends Controller
             'status' => ["required" , "string" ,Rule::in(["cancelled" , "completed"])],
         ]);
 
-        return self::ResponseSuccess(data : ["task" => $this->tasks->updateTaskStatus($id,)]);
+        $result =  $this->tasks->updateTaskStatus($id,$request->status);
+        return self::jsonResponse(data : ["task" => $result['data'] ] , message: $result['msg'] , statusCode: $result['code']);
     }
 
     public function assign(Request $request)

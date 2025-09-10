@@ -4,10 +4,11 @@ namespace App\Services;
 
 use App\Repositories\TaskRepository;
 use App\Http\Resources\TaskResource;
+use Auth ;
 
 class TaskService
 {
-    protected $tasksRep;
+    public $tasksRep;
 
     public function __construct(TaskRepository $tasks)
     {
@@ -24,13 +25,13 @@ class TaskService
     {
         $task = $this->tasksRep->findById($id);
         $this->tasksRep->update($id, $data);
-        return new TaskResource($task);
+        return new TaskResource($task->fresh());
     }
 
     public function showTask(int $id)
     {
-        $task = $this->tasksRep->findWithRelations($id, ["employee:id,full_name,email", "dependencies.employee:id,full_name"]);
-         if ($task->employee_id !== Auth::id()) {
+        $task = $this->tasksRep->findWithRelations($id, ["employee:id,full_name,email", "dependencies"]);
+        if ($task->employee_id !== Auth::id() && ! Auth::user()->hasRole('Manager')) {
             throw new \Exception("You cannot check this task since it is not assigned to you.");
         }
         return new TaskResource($task);
@@ -48,13 +49,13 @@ class TaskService
 
     public function assignTasks(array $taskIds, int $employeeId)
     {
-        $updated = $this->tasksRep->model->whereIn("id", $taskIds)->update(['employee_id' => $employeeId]);
+        $updated = $this->tasksRep->assignTasks($employeeId, $taskIds);
 
         if (! $updated) {
             throw new \Exception("Tasks could not be assigned.");
         }
 
-        return TaskResource::collection($this->tasksRep->tasksByEmployee($employeeId));
+        return TaskResource::collection($this->tasksRep->tasksByEmployee($employeeId)->fresh());
     }
 
     public function updateTaskStatus(int $id, string $status)
@@ -62,15 +63,28 @@ class TaskService
         $task = $this->tasksRep->findById($id);
 
         if ($status === 'completed' && ! $task->allDependenciesCompleted()) {
-            throw new \Exception("Cannot complete this task until all dependencies are completed.");
+            return  [ "data" => [] ,"msg" => "Cannot complete this task until all dependencies are completed." , "code" => 400];
         }
 
-        if ($task->employee_id !== Auth::id() && Auth::role() !== "Manager") {
-            throw new \Exception("You cannot update this task since it is not assigned to you.");
+        if ($task->employee_id !== Auth::id()) {
+            return  [ "data" => [] ,"msg" => "You cannot update this task since it is not assigned to you." , "code" => 401];
         }
 
         $this->tasksRep->update($id, ['status' => $status]);
 
-        return new TaskResource($task->fresh());
+        return ["data" => new TaskResource($task->fresh()) , "msg" => "Success" , "code" => 200];
+    }
+
+    public function addDependencies(int $taskId , array $dependencies)
+    {
+         $task = $this->tasksRep->findById($taskId);
+        
+        // Prevent circular dependencies
+        if (in_array($taskId, $dependencies)) {
+            return ["data" => [] ,"message" =>'A task cannot depend on itself', "code" => 422];
+        }
+
+        $task->dependencies()->syncWithoutDetaching($dependencies);
+        return [ 'data' => new TaskResource($task->load('dependencies')) , "message" => "success" , "code" => 200];
     }
 }

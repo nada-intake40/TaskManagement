@@ -20,7 +20,7 @@ class TaskRepository extends BaseRepository
 
     public function findWithRelations(int $taskId, array $relations = [])
     {
-        return $this->model->with($relations)->findOrFail($id);
+        return $this->model->with($relations)->findOrFail($taskId);
     }
                      
     public function filterTasks(array $filters)
@@ -32,9 +32,14 @@ class TaskRepository extends BaseRepository
             })
             ->when(!empty($filters['assigned_user_id']), fn($q) => $q->where('employee_id', $assigned_user_id))
             ->when(!empty($filters['from']) && !empty($filters['to']), fn($q) => $q->whereBetween('due_date', [$filters['from'], $filters['to']]))
-            ->when(!empty($filters['from']) && empty($filters['to']), fn($q) => $q->where('due_date', '>=', $filters['due_from']))
-            ->when(empty($filters['from']) && !empty($filters['to']), fn($q) => $q->where('due_date', '<=', $filters['due_to']))
+            ->when(!empty($filters['from']) && empty($filters['to']), fn($q) => $q->where('due_date', '>=', $filters['from']))
+            ->when(empty($filters['from']) && !empty($filters['to']), fn($q) => $q->where('due_date', '<=', $filters['to']))
             ->orderBy('created_at','desc')
             ->get();
+    }
+
+    public function assignTasks(int $employeeId , array $taskIds)
+    {
+        return $this->model->whereIn("id", $taskIds)->update(['employee_id' => $employeeId]);
     }
 }

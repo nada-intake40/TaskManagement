@@ -29,7 +29,7 @@ Route::middleware(['auth:api'])->group(function () {
     Route::prefix('manager')->middleware(['role:Manager'])->group(function () {
         Route::get('list_employees' , [AuthController::class, 'listEmployees']);
         Route::post('/tasks', [TaskController::class, 'createTask']);
-        Route::post('/tasks/dependencies', [TaskController::class , 'addDependencies']);
+        Route::post('/tasks/dependencies/{id}', [TaskController::class , 'addDependencies']);
         Route::put('/tasks/{id}', [TaskController::class, 'updateTask']);
         Route::post('/tasks/assign', [TaskController::class, 'assign']);
         Route::get('/tasks', [TaskController::class, 'listAllTasks']);

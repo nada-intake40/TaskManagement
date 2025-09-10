@@ -26,7 +26,7 @@ class TaskResource extends JsonResource
                 "email" => $this->employee->email ,
             ] : null,
 
-            "dependencies" => $this->taskDependencies ,
+            "dependencies" => $this->dependencies ,
         ];
     }
 }

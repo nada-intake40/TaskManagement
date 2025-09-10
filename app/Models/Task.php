@@ -24,7 +24,7 @@ class Task extends Model
 
      public function dependencies()
     {
-        return $this->belongsToMany(Task::class, 'task_dependencies', 'task_id', 'dependency_id')->with('employee:id,full_name,email');
+        return $this->belongsToMany(Task::class, 'task_dependencies', 'task_id', 'dependency_id')->with('employee:id,full_name');
     }
 
     public function dependents()
